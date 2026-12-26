@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis</title>
+<style>
+  :root { --c:#a78bfa; --rgb:167,139,250; --c2:#ff5fc8; --c3:#2ee6ff; --text:#f5f0ff; --muted:#b3a6d9; }
+  body[data-state=listening] { --c:#ff5fc8; --rgb:255,95,200; --c2:#ff8a5c; --c3:#ff5fc8; }
+  body[data-state=thinking]  { --c:#ffb84d; --rgb:255,184,77; --c2:#ff6f61; --c3:#ffe066; }
+  body[data-state=speaking]  { --c:#3dffc0; --rgb:61,255,192; --c2:#2ee6ff; --c3:#b6ff5c; }
+  * { box-sizing:border-box; }
+  body { margin:0; height:100vh; height:100dvh; display:grid; gap:14px; padding:14px;
+         grid-template:"top top top" auto "stats core chat" minmax(0,1fr) / 230px minmax(280px,1fr) minmax(280px,380px);
+         color:var(--text); font:15px/1.5 "Segoe UI",system-ui,sans-serif; overflow:hidden;
+         background:radial-gradient(circle at 12% 8%, rgba(255,95,200,.24), transparent 42%),
+                    radial-gradient(circle at 90% 92%, rgba(46,230,255,.2), transparent 45%),
+                    radial-gradient(circle at 50% 45%, rgba(var(--rgb),.22), transparent 55%), #0b0620; }
+  body::before { content:""; position:fixed; inset:0; pointer-events:none; z-index:-1;
+         background-image:linear-gradient(rgba(var(--rgb),.07) 1px,transparent 1px),
+                          linear-gradient(90deg,rgba(var(--rgb),.07) 1px,transparent 1px);
+         background-size:44px 44px; }
+  .panel { border:1px solid rgba(var(--rgb),.3); background:rgba(26,14,54,.68); padding:14px;
+           box-shadow:inset 0 0 28px rgba(var(--rgb),.08);
+           clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px); }
+  header { grid-area:top; display:flex; justify-content:space-between; align-items:center; }
+  h1 { margin:0; font-size:19px; letter-spacing:8px; color:var(--c); text-shadow:0 0 14px var(--c); }
+  #clock { font:20px Consolas,monospace; letter-spacing:2px; }
+  h2 { margin:0 0 12px; font-size:11px; font-weight:600; letter-spacing:3px; color:var(--muted); }
+
+  aside { grid-area:stats; display:flex; flex-direction:column; gap:18px; overflow-y:auto; }
+  .gauge { margin-bottom:14px; }
+  .gauge b { display:flex; justify-content:space-between; font:13px Consolas,monospace; letter-spacing:2px; }
+  .bar { height:7px; margin-top:6px; background:rgba(var(--rgb),.13); }
+  .bar i { display:block; height:100%; width:0; background:var(--c); box-shadow:0 0 10px var(--c); transition:width .8s; }
+  .chips { display:flex; flex-direction:column; gap:8px; }
+
+  main { grid-area:core; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; min-height:0; }
+  #core { width:min(100%,46vh,420px); aspect-ratio:1; cursor:pointer; border:0; background:none; padding:0; }
+  #core svg { width:100%; height:100%; overflow:visible; fill:none; stroke:var(--c);
+              filter:drop-shadow(0 0 7px var(--c)); }
+  .ring { transform-origin:200px 200px; animation:spin var(--t,30s) linear infinite; }
+  .back { animation-direction:reverse; }
+  .heart { transform-origin:200px 200px; animation:pulse 3s ease-in-out infinite; }
+  body[data-state=listening] .ring, body[data-state=speaking] .ring { --t:9s; }
+  body[data-state=thinking] .ring { --t:3s; }
+  body[data-state=listening] .heart { animation-duration:.9s; }
+  body[data-state=speaking] .heart { animation-duration:.45s; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @keyframes pulse { 50% { transform:scale(1.14); opacity:.7; } }
+  #status { font:13px Consolas,monospace; letter-spacing:6px; text-transform:uppercase; color:var(--c); text-align:center; }
+
+  section { grid-area:chat; display:flex; flex-direction:column; gap:10px; min-height:0; }
+  #log { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; min-height:0; }
+  .msg { max-width:92%; flex:none; padding:8px 12px; border-left:2px solid var(--c); background:rgba(var(--rgb),.09);
+         white-space:pre-wrap; overflow-wrap:anywhere; animation:in .25s ease-out; }
+  .you { align-self:flex-end; border-left:0; border-right:2px solid var(--muted); background:rgba(255,255,255,.06); }
+  .error { border-color:#ff6b6b; }
+  @keyframes in { from { opacity:0; transform:translateY(8px); } }
+  form { display:flex; gap:8px; }
+  input[type=text] { flex:1; min-width:0; padding:10px 12px; background:#160c33; color:var(--text);
+                     border:1px solid rgba(var(--rgb),.35); font:inherit; }
+  button.btn { padding:8px 12px; background:rgba(var(--rgb),.08); color:var(--text); cursor:pointer;
+               border:1px solid rgba(var(--rgb),.45); font:inherit; }
+  button.btn:hover:enabled { background:rgba(var(--rgb),.25); box-shadow:0 0 12px rgba(var(--rgb),.5); }
+  button:disabled { opacity:.4; cursor:default; }
+  #mic.on { background:var(--c); color:#0b0620; }
+  h1 { background:linear-gradient(90deg,var(--c3),var(--c),var(--c2)); -webkit-background-clip:text; background-clip:text;
+       color:transparent; text-shadow:none; filter:drop-shadow(0 0 8px rgba(var(--rgb),.7)); }
+  .bar i { background:linear-gradient(90deg,var(--c3),var(--c),var(--c2)); }
+  #send { background:linear-gradient(90deg,var(--c),var(--c2)); color:#0b0620; border:0; font-weight:600; }
+  .you { border-color:var(--c2); background:rgba(255,95,200,.14); }
+  #core .ring:nth-of-type(1), #core .ring:nth-of-type(3) { stroke:var(--c3); }
+  #core .ring:nth-of-type(4) { stroke:var(--c2); }
+  #core .heart circle:last-child { fill:var(--c2); }
+  label { color:var(--muted); font-size:13px; }
+  :focus-visible { outline:2px solid var(--c); outline-offset:2px; }
+
+  @media (max-width:860px) {
+    body { height:auto; min-height:100dvh; overflow:auto;
+           grid-template:"top" auto "core" auto "chat" 420px "stats" auto / minmax(0,1fr); }
+    #core { width:min(70vw,280px); }
+  }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body data-state="ready">
+<header class="panel"><h1>J.A.R.V.I.S.</h1><div id="clock"></div></header>
+
+<aside class="panel">
+  <div>
+    <h2>SYSTEM</h2>
+    <div class="gauge" id="cpu"><b>CPU<span>--</span></b><div class="bar"><i></i></div></div>
+    <div class="gauge" id="ram"><b>RAM<span>--</span></b><div class="bar"><i></i></div></div>
+    <div class="gauge" id="battery"><b>BATTERY<span>--</span></b><div class="bar"><i></i></div></div>
+  </div>
+  <div class="chips">
+    <h2>QUICK COMMANDS</h2>
+    <button class="btn chip">Open Chrome</button>
+    <button class="btn chip">Open VS Code</button>
+    <button class="btn chip">Take a screenshot</button>
+    <button class="btn chip">Turn the volume up</button>
+    <button class="btn chip">How is my battery?</button>
+  </div>
+</aside>
+
+<main>
+  <button id="core" aria-label="Start or stop listening">
+    <svg viewBox="0 0 400 400">
+      <g class="ring"><circle cx="200" cy="200" r="190" stroke-width="1" opacity=".5"/>
+        <circle cx="200" cy="200" r="180" stroke-width="7" stroke-dasharray="2 12" opacity=".6"/></g>
+      <g class="ring back"><circle cx="200" cy="200" r="158" stroke-width="4" stroke-dasharray="190 60 40 60"/></g>
+      <g class="ring"><circle cx="200" cy="200" r="132" stroke-width="14" stroke-dasharray="52 17" opacity=".35"/></g>
+      <g class="ring back"><circle cx="200" cy="200" r="105" stroke-width="2" stroke-dasharray="120 30 8 30"/>
+        <path d="M200 110 278 245 122 245Z" stroke-width="1.5" opacity=".7"/></g>
+      <g class="heart"><circle cx="200" cy="200" r="50" stroke-width="3"/>
+        <circle cx="200" cy="200" r="30" fill="var(--c)" stroke="none" opacity=".85"/></g>
+    </svg>
+  </button>
+  <div id="status" aria-live="polite">Ready</div>
+</main>
+
+<section class="panel">
+  <h2>CONVERSATION</h2>
+  <div id="log" aria-live="polite"></div>
+  <form id="form">
+    <input type="text" id="text" placeholder="Type a command" autocomplete="off" aria-label="Command">
+    <button type="button" class="btn" id="mic">Speak</button>
+    <button type="submit" class="btn" id="send">Send</button>
+  </form>
+  <label><input type="checkbox" id="handsfree"> Hands-free: listen for "Jarvis" or "Friday"</label>
+</section>
+<script>
+const TOKEN = "__TOKEN__", SETTINGS = __SETTINGS__;
+const $ = id => document.getElementById(id);
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const wake = new RegExp("\\b(" + SETTINGS.wake.join("|") + ")\\b", "i");
+let busy = false, listening = false, armed = false, rec = null;
+
+function add(text, cls) {
+  const div = document.createElement("div");
+  div.className = "msg " + (cls || "");
+  div.textContent = text;          // textContent: replies are never run as HTML
+  $("log").append(div);
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+function setBusy(value) {
+  busy = value;
+  $("send").disabled = value;
+  $("mic").disabled = value || !Recognition;
+}
+
+function speak(text) {
+  return new Promise(done => {
+    if (!window.speechSynthesis) return done();
+    const u = new SpeechSynthesisUtterance(text);
+    const voices = speechSynthesis.getVoices();
+    u.voice = voices.find(v => v.lang === "en-GB" && /Ryan|Male/i.test(v.name))
+           || voices.find(v => v.lang === "en-GB") || null;
+    const timer = setTimeout(done, 4000 + text.length * 100);  // in case onend never fires
+    u.onend = u.onerror = () => { clearTimeout(timer); done(); };
+    speechSynthesis.speak(u);
+  });
+}
+
+async function ask(text) {
+  if (busy) return;
+  setBusy(true);
+  if (rec) rec.abort();            // don't let it hear its own voice
+  add(text, "you");
+  $("status").textContent = "Thinking...";
+  try {
+    const res = await fetch("/ask", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "X-Token": TOKEN},
+      body: JSON.stringify({text})
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    add(data.reply);
+    $("status").textContent = "Speaking...";
+    await speak(data.reply);
+  } catch (err) {
+    add(err instanceof TypeError ? "The app server is not running." : err.message, "error");
+  }
+  setBusy(false);
+  $("status").textContent = "Ready";
+  if ($("handsfree").checked) listen();
+}
+
+function listen() {
+  if (!Recognition || listening || busy) return;
+  rec = new Recognition();
+  rec.lang = SETTINGS.lang;
+  rec.onstart = () => {
+    listening = true;
+    $("mic").classList.add("on");
+    $("status").textContent = "Listening...";
+  };
+  rec.onresult = event => {
+    const heard = event.results[0][0].transcript.trim();
+    if (!$("handsfree").checked || armed) { armed = false; return ask(heard); }
+    const match = heard.match(wake);
+    if (!match) return;
+    const command = heard.slice(match.index + match[0].length).replace(/^[\s,.!?]+/, "");
+    if (command) ask(command); else { armed = true; add("Yes, Sir?"); }
+  };
+  rec.onerror = event => {
+    if (event.error === "no-speech" || event.error === "aborted") return;
+    $("handsfree").checked = false;   // stop, rather than retry forever
+    add("Microphone problem: " + event.error + ". Check the connection and mic permission.", "error");
+  };
+  rec.onend = () => {
+    listening = false;
+    $("mic").classList.remove("on");
+    if (!busy) $("status").textContent = "Ready";
+    if ($("handsfree").checked && !busy) setTimeout(listen, 300);
+  };
+  rec.start();
+}
+
+$("form").onsubmit = event => {
+  event.preventDefault();
+  const text = $("text").value.trim();
+  if (!text || busy) return;
+  $("text").value = "";
+  ask(text);
+};
+$("mic").onclick = () => listening ? rec.abort() : listen();
+$("handsfree").onchange = () => { armed = false; $("handsfree").checked ? listen() : rec && rec.abort(); };
+
+if (!Recognition) {
+  $("mic").disabled = $("handsfree").disabled = true;
+  add("This browser has no voice input. Use Microsoft Edge or Chrome, or type.", "error");
+}
+add("At your service, Sir.");
+
+// --- HUD: state colours, clock, gauges, quick commands ---
+const statusEl = $("status");
+new MutationObserver(() => {
+  document.body.dataset.state = statusEl.textContent.split(".")[0].toLowerCase();
+}).observe(statusEl, {childList: true});
+
+$("core").onclick = () => { if (!busy) $("mic").click(); };
+document.querySelectorAll(".chip").forEach(b => b.onclick = () => ask(b.textContent));
+
+setInterval(() => $("clock").textContent = new Date().toLocaleTimeString("en-GB"), 1000);
+
+async function stats() {
+  try {
+    const res = await fetch("/stats", {headers: {"X-Token": TOKEN}});
+    if (!res.ok) return;
+    const data = await res.json();
+    for (const key of ["cpu", "ram", "battery"]) {
+      const value = data[key];
+      $(key).querySelector("span").textContent = value === null ? "n/a" : Math.round(value) + "%";
+      $(key).querySelector("i").style.width = (value || 0) + "%";
+    }
+  } catch (err) { /* server stopped: keep the last values */ }
+}
+stats();
+setInterval(stats, 3000);
+</script>
+</body>
+</html>
