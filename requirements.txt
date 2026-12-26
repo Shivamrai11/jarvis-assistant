@@ -9,3 +9,7 @@ pyautogui
 pillow
 screen-brightness-control
 pypdf
+winrt-runtime
+winrt-Windows.Foundation
+winrt-Windows.Foundation.Collections
+winrt-Windows.Devices.Radios
