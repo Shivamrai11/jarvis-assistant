@@ -1,0 +1,11 @@
+openai
+python-dotenv
+SpeechRecognition
+PyAudio
+edge-tts
+pygame-ce
+psutil
+pyautogui
+pillow
+screen-brightness-control
+pypdf
