@@ -30,6 +30,8 @@ Say "Jarvis, goodbye" or press Ctrl+C to stop.
 - Jarvis, set brightness to 60
 - Jarvis, create a file called todo.txt with revise DBMS
 - Jarvis, summarise todo.txt   (files live in the JarvisFiles folder in your user folder)
+- Jarvis, turn off Bluetooth
+- Jarvis, open display settings
 
 ## Add your own command
 Create any file in `skills/`, for example `skills/github.py`:
